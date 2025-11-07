@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hệ thống quản lý Ký túc xá — Chạy bằng Live Server</title>
+  <style>
+    /* Modern minimal UI (single file) */
+    :root{--bg:#0f1724;--card:#0b1220;--muted:#93a3b8;--accent:#06b6d4;--glass:rgba(255,255,255,0.04)}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial;background:linear-gradient(180deg,#071021 0%, #081326 60%);color:#e6eef6}
+    .app{max-width:1200px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    header h1{margin:0;font-size:20px;letter-spacing:0.2px}
+    .top-actions{display:flex;gap:8px;align-items:center}
+    .btn{background:var(--accent);color:#032; border:none;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--accent)}
+    .layout{display:grid;grid-template-columns:280px 1fr;gap:18px;margin-top:18px}
+    nav{background:linear-gradient(180deg,rgba(255,255,255,0.02),var(--glass));padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+    nav .brand{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+    nav .brand .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c3aed);display:flex;align-items:center;justify-content:center;font-weight:700}
+    nav .role{font-size:13px;color:var(--muted);margin-bottom:10px}
+    nav button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px;border-radius:10px;background:transparent;border:1px solid transparent;color:inherit}
+    nav button.active{background:linear-gradient(90deg,rgba(6,182,212,0.12),rgba(124,58,237,0.06));border:1px solid rgba(255,255,255,0.03)}
+    main{min-height:500px}
+    .card{background:linear-gradient(180deg,#071827, #071827);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+    .grid-2{display:grid;grid-template-columns:1fr 320px;gap:12px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid rgba(255,255,255,0.03);font-size:14px}
+    th{color:var(--muted);font-size:12px;text-align:left}
+    input,select,textarea{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:8px;color:inherit;width:100%}
+    .muted{color:var(--muted);font-size:13px}
+    .stat-row{display:flex;gap:10px}
+    .stat{flex:1;padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);text-align:center}
+    .small{font-size:13px}
+    .footer{margin-top:14px;color:var(--muted);font-size:13px;text-align:center}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.grid-2{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Hệ thống quản lý Ký túc xá</h1>
+        <!-- <div class="muted">Demo chạy local — mở bằng Live Server trong VS Code</div> -->
+      </div>
+      <div class="top-actions">
+        <!-- <div class="muted">Tài khoản demo: admin/123, manager/123, studentS01/123, acct/123, maint/123</div> -->
+        <button class="btn" id="btnLogout" style="display:none">Đăng xuất</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="card">
+        <div class="brand">
+          <div class="logo">KTX</div>
+          <div>
+            <div id="currentUserName">Chưa đăng nhập</div>
+            <div class="role" id="currentUserRole">—</div>
+          </div>
+        </div>
+
+        <div class="muted">Đăng nhập nhanh</div>
+        <div style="margin:8px 0;display:flex;gap:8px">
+          <select id="quickUser"></select>
+          <button class="btn ghost" id="btnQuick">Sử dụng</button>
+        </div>
+
+        <hr style="border-color:rgba(255,255,255,0.03)" />
+        <div class="muted">Điều hướng</div>
+        <div style="margin-top:8px">
+          <button data-nav="dashboard" class="active">Dashboard</button>
+          <button data-nav="users">Quản lý tài khoản</button>
+          <button data-nav="students">Quản lý sinh viên</button>
+          <button data-nav="rooms">Quản lý phòng</button>
+          <button data-nav="contracts">Hợp đồng</button>
+          <button data-nav="invoices">Hóa đơn</button>
+          <button data-nav="maint">Bảo trì</button>
+          <button data-nav="backup">Sao lưu / khôi phục</button>
+        </div>
+      </nav>
+
+      <main>
+        <div id="viewArea"></div>
+      </main>
+    </div>
+
+    <!-- <div class="footer">Phiên bản demo — mọi dữ liệu lưu trong <code>localStorage</code>. Dùng chức năng Sao lưu để xuất JSON.</div> -->
+  </div>
+
+  <script>
+  /* KTX Management — Single file enhanced demo
+     - Chạy client-side, lưu localStorage
+     - Hỗ trợ vai trò: admin, manager, student, accountant, maint
+     - Các chức năng yêu cầu đã được hiện thực cơ bản
+  */
+
+  const DB_KEY = 'ktx_v2_demo';
+
+  const sample = {
+    meta:{created:new Date().toISOString()},
+    users:[
+      {id:'admin',name:'Quản trị viên',role:'admin',pass:'123'},
+      {id:'manager',name:'Nhân viên quản lý',role:'manager',pass:'123'},
+      {id:'studentS01',name:'Nguyễn Văn A',role:'student',pass:'123',studentId:'S01'},
+      {id:'acct',name:'Kế toán',role:'accountant',pass:'123'},
+      {id:'maint',name:'Nhân viên bảo trì',role:'maint',pass:'123'}
+    ],
+    students:[{studentId:'S01',name:'Nguyễn Văn A',phone:'0900123456',email:'a@example.com',userId:'studentS01'}],
+    rooms:[{id:'R101',block:'A',type:'4-giường',price:400000,capacity:4,occupants:[],status:'available'},{id:'R102',block:'A',type:'2-giường',price:600000,capacity:2,occupants:['S01'],status:'occupied'},{id:'R201',block:'B',type:'1-giường',price:800000,capacity:1,occupants:[],status:'available'}],
+    contracts:[{id:'C001',studentId:'S01',roomId:'R102',start:'2025-08-01',end:'2026-07-31',deposit:500000,status:'active'}],
+    invoices:[{id:'I001',studentId:'S01',roomId:'R102',period:'2025-09',amount:1000000,type:'rent',paid:false}],
+    maint:[{id:'M001',studentId:'S01',roomId:'R102',title:'Bóng đèn hỏng',desc:'Đèn không sáng',status:'open',assignedTo:null,createdAt:'2025-09-03'}]
+  };
+
+  function loadDB(){ const raw=localStorage.getItem(DB_KEY); if(!raw){ localStorage.setItem(DB_KEY,JSON.stringify(sample)); return JSON.parse(JSON.stringify(sample)); } try{return JSON.parse(raw);}catch(e){ localStorage.setItem(DB_KEY,JSON.stringify(sample)); return JSON.parse(JSON.stringify(sample)); }}
+  function saveDB(db){ localStorage.setItem(DB_KEY,JSON.stringify(db)); }
+  let db = loadDB();
+  let state={user:null,view:'dashboard'};
+
+  // helpers
+  function uid(pref='ID'){return pref+Math.random().toString(36).slice(2,9).toUpperCase();}
+  function byId(id){return document.getElementById(id)}
+
+  // init quick user select
+  function refreshQuickUsers(){ const sel=byId('quickUser'); sel.innerHTML = db.users.map(u=>`<option value="${u.id}">${u.name} (${u.role})</option>`).join(''); }
+  refreshQuickUsers();
+
+  document.getElementById('btnQuick').onclick = ()=>{ const sel=byId('quickUser').value; const u=db.users.find(x=>x.id===sel); state.user=u; state.view='dashboard'; render(); }
+  document.getElementById('btnLogout').onclick = ()=>{ state.user=null; render(); }
+  Array.from(document.querySelectorAll('nav [data-nav]')).forEach(b=>b.onclick=function(){ Array.from(this.parentElement.children).forEach(x=>x.classList.remove('active')); this.classList.add('active'); state.view=this.getAttribute('data-nav'); render(); });
+
+  function notAllowed(){ return `<div class="card"><h3>Không có quyền</h3><div class="muted">Tài khoản của bạn không có quyền truy cập chức năng này.</div></div>`; }
+
+  function render(){
+    // header
+    byId('currentUserName').innerText = state.user? state.user.name:'Chưa đăng nhập';
+    byId('currentUserRole').innerText = state.user? `Vai trò: ${state.user.role}` : '—';
+    byId('btnLogout').style.display = state.user? 'inline-block':'none';
+    refreshQuickUsers();
+
+    const v = byId('viewArea'); v.innerHTML='';
+    if(!state.user){ v.innerHTML = `<div class="card"><h2>Đăng nhập</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><input id="liUser" placeholder="username"/><input id="liPass" placeholder="password"/></div><div style="margin-top:10px;display:flex;gap:8px"><select id="liRole"><option value="admin">Quản trị viên</option><option value="manager">Nhân viên quản lý</option><option value="student">Sinh viên</option><option value="accountant">Kế toán</option><option value="maint">Bảo trì</option></select><button class="btn" id="liBtn">Đăng nhập</button></div><div class="muted" style="margin-top:10px">Hoặc chọn tài khoản nhanh ở cột trái.</div></div>`; byId('liBtn').onclick = ()=>{ const u=byId('liUser').value.trim(), p=byId('liPass').value.trim(), r=byId('liRole').value; const user=db.users.find(x=>x.id===u && x.pass===p && x.role===r); if(!user) return alert('Sai thông tin đăng nhập'); state.user=user; render(); } ; return; }
+
+    // role-based routing
+    switch(state.view){
+      case 'dashboard': v.innerHTML = renderDashboard(); break;
+      case 'users': v.innerHTML = state.user.role==='admin'? renderUsers(): notAllowed(); break;
+      case 'students': v.innerHTML = (['admin','manager'].includes(state.user.role) || state.user.role==='student')? renderStudents(): notAllowed(); break;
+      case 'rooms': v.innerHTML = (['admin','manager'].includes(state.user.role))? renderRooms(): notAllowed(); break;
+      case 'contracts': v.innerHTML = (['admin','manager'].includes(state.user.role))? renderContracts(): notAllowed(); break;
+      case 'invoices': v.innerHTML = (['admin','accountant'].includes(state.user.role))? renderInvoices(): notAllowed(); break;
+      case 'maint': v.innerHTML = (['admin','manager','maint','student'].includes(state.user.role))? renderMaint(): notAllowed(); break;
+      case 'backup': v.innerHTML = state.user.role==='admin'? renderBackup(): notAllowed(); break;
+      default: v.innerHTML = renderDashboard(); break;
+    }
+  }
+
+  // Dashboard
+  function renderDashboard(){
+    const totalStudents = db.students.length;
+    const totalRooms = db.rooms.length;
+    const available = db.rooms.filter(r=>r.status==='available').length;
+    const openMaint = db.maint.filter(m=>m.status==='open').length;
+    const debt = db.invoices.filter(i=>!i.paid).reduce((s,i)=>s+i.amount,0);
+    return `<div><div class="grid-2"><div class="card"><h2>Dashboard</h2><div class="stat-row" style="margin-top:12px"><div class="stat"><div class="muted">Sinh viên</div><h3>${totalStudents}</h3></div><div class="stat"><div class="muted">Tổng phòng</div><h3>${totalRooms}</h3></div><div class="stat"><div class="muted">Phòng trống</div><h3>${available}</h3></div><div class="stat"><div class="muted">Yêu cầu bảo trì</div><h3>${openMaint}</h3></div></div><div style="margin-top:12px" class="card"><div class="muted">Tổng nợ (chưa thanh toán)</div><h3>${debt.toLocaleString()} VND</h3></div></div><div class="card"><h3>Thông tin nhanh</h3><div class="muted" style="margin-top:8px">Bạn đang đăng nhập với vai trò: <strong>${state.user.role}</strong></div><div style="margin-top:8px">Danh sách phòng gần đầy: <ul>${db.rooms.filter(r=>r.occupants.length>0).slice(0,5).map(r=>`<li>${r.id} — ${r.occupants.length}/${r.capacity}</li>`).join('')}</ul></div></div></div></div>`;
+  }
+
+  // Users (admin)
+  function renderUsers(){
+    let rows = db.users.map(u=>`<tr><td>${u.id}</td><td>${u.name}</td><td>${u.role}</td><td><button class="btn ghost" data-edit="${u.id}">Sửa</button> <button class="btn" data-del="${u.id}">Xóa</button></td></tr>`).join('');
+    return `<div><h2>Quản lý tài khoản</h2><div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><input id="uId" placeholder="username"/><input id="uName" placeholder="Tên hiển thị"/><select id="uRole"><option value="admin">Quản trị</option><option value="manager">Nhân viên quản lý</option><option value="student">Sinh viên</option><option value="accountant">Kế toán</option><option value="maint">Bảo trì</option></select></div><div style="display:flex;gap:8px;margin-top:8px"><input id="uPass" placeholder="mật khẩu"/><button class="btn" id="addUserBtn">Thêm / Lưu</button><button class="btn ghost" id="resetPassBtn">Đặt lại mật khẩu 123</button></div></div><div class="card" style="margin-top:12px"><h3>Danh sách</h3><table><thead><tr><th>ID</th><th>Tên</th><th>Vai trò</th><th>Hành động</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+
+  // Students
+  function renderStudents(){
+    let rows = db.students.map(s=>`<tr><td>${s.studentId}</td><td>${s.name}</td><td>${s.phone||''}</td><td>${s.email||''}</td><td><button class="btn ghost" data-edit="${s.studentId}">Sửa</button> <button class="btn" data-del="${s.studentId}">Xóa</button></td></tr>`).join('');
+    return `<div><h2>Quản lý sinh viên</h2><div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input id="sId" placeholder="Mã sinh viên (S01)"/><input id="sName" placeholder="Họ tên"/></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input id="sPhone" placeholder="Số điện thoại"/><input id="sEmail" placeholder="Email"/></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="addStuBtn">Thêm / Lưu</button><button class="btn ghost" id="delStuBtn">Xóa</button></div></div><div class="card" style="margin-top:12px"><h3>Danh sách</h3><table><thead><tr><th>Mã</th><th>Tên</th><th>Phone</th><th>Email</th><th>Hành động</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+
+  // Rooms
+  function renderRooms(){
+    let rows = db.rooms.map(r=>`<tr><td>${r.id}</td><td>${r.block}</td><td>${r.type}</td><td>${r.capacity}</td><td>${r.occupants.length}</td><td>${r.price.toLocaleString()}</td><td>${r.status}</td><td><button class="btn ghost" data-edit="${r.id}">Sửa</button> <button class="btn" data-del="${r.id}">Xóa</button></td></tr>`).join('');
+    return `<div><h2>Quản lý phòng</h2><div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px"><input id="rId" placeholder="Mã phòng R101"/><input id="rBlock" placeholder="Khu"/><input id="rType" placeholder="Loại"/><input id="rCap" placeholder="Sức chứa" type="number"/></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input id="rPrice" placeholder="Giá" type="number"/><select id="rStatus"><option value="available">available</option><option value="occupied">occupied</option><option value="partial">partial</option></select></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="addRoomBtn">Thêm / Lưu</button><button class="btn ghost" id="delRoomBtn">Xóa</button></div></div><div class="card" style="margin-top:12px"><h3>Danh sách phòng</h3><table><thead><tr><th>Mã</th><th>Khu</th><th>Loại</th><th>Sức chứa</th><th>Đang ở</th><th>Giá</th><th>Trạng thái</th><th>Hành động</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+
+  // Contracts
+  function renderContracts(){
+    let rows = db.contracts.map(c=>`<tr><td>${c.id}</td><td>${c.studentId}</td><td>${c.roomId}</td><td>${c.start}</td><td>${c.end||'...'} </td><td>${c.status}</td><td><button class="btn ghost" data-end="${c.id}">Kết thúc</button></td></tr>`).join('');
+    return `<div><h2>Hợp đồng thuê phòng</h2><div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px"><input id="cStudent" placeholder="Mã sinh viên"/><input id="cRoom" placeholder="Mã phòng"/><input id="cStart" placeholder="Bắt đầu (YYYY-MM-DD)"/><input id="cEnd" placeholder="Kết thúc (YYYY-MM-DD)"/></div><div style="display:flex;gap:8px;margin-top:8px"><input id="cDeposit" placeholder="Đặt cọc" type="number"/><button class="btn" id="addContractBtn">Tạo hợp đồng</button></div></div><div class="card" style="margin-top:12px"><h3>Danh sách</h3><table><thead><tr><th>ID</th><th>SV</th><th>Phòng</th><th>Bắt đầu</th><th>Kết thúc</th><th>Trạng thái</th><th>Hành động</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+
+  // Invoices
+  function renderInvoices(){
+    let rows = db.invoices.map(i=>`<tr><td>${i.id}</td><td>${i.studentId}</td><td>${i.roomId||''}</td><td>${i.period}</td><td>${i.amount.toLocaleString()}</td><td>${i.paid? 'Đã trả':'Chưa'}</td><td>${i.paid? '':`<button class="btn" data-pay="${i.id}">Đã thu</button>`} <button class="btn ghost" data-del="${i.id}">Xóa</button></td></tr>`).join('');
+    return `<div><h2>Hóa đơn & Thu chi</h2><div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px"><input id="invStudent" placeholder="Mã sinh viên"/><input id="invRoom" placeholder="Mã phòng"/><input id="invPeriod" placeholder="Kỳ (YYYY-MM)"/></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input id="invAmount" placeholder="Số tiền" type="number"/><select id="invType"><option value="rent">Tiền phòng</option><option value="elec">Điện</option><option value="water">Nước</option></select></div><div style="margin-top:8px"><button class="btn" id="addInvBtn">Tạo hóa đơn</button></div></div><div class="card" style="margin-top:12px"><h3>Danh sách</h3><table><thead><tr><th>ID</th><th>SV</th><th>Phòng</th><th>Kỳ</th><th>Số tiền</th><th>Trạng thái</th><th>Hành động</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+
+  // Maintenance
+  function renderMaint(){
+    let rows = db.maint.map(m=>`<tr><td>${m.id}</td><td>${m.studentId}</td><td>${m.roomId||''}</td><td>${m.title}</td><td>${m.status}</td><td>${m.assignedTo||''}</td><td><button class="btn ghost" data-assign="${m.id}">Giao</button> <button class="btn" data-done="${m.id}">Hoàn thành</button></td></tr>`).join('');
+    return `<div><h2>Quản lý bảo trì</h2><div class="card" style="margin-top:10px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><input id="mStudent" placeholder="Mã sinh viên" value="${state.user.role==='student'?(state.user.studentId||state.user.id):''}"/><input id="mRoom" placeholder="Mã phòng"/></div><div style="margin-top:8px"><input id="mTitle" placeholder="Tiêu đề"/><textarea id="mDesc" placeholder="Mô tả" style="width:100%;margin-top:8px"></textarea></div><div style="margin-top:8px"><button class="btn" id="addMBtn">Gửi yêu cầu</button></div></div><div class="card" style="margin-top:12px"><h3>Danh sách</h3><table><thead><tr><th>ID</th><th>SV</th><th>Phòng</th><th>Tiêu đề</th><th>Trạng thái</th><th>Người đảm nhiệm</th><th>Hành động</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+
+  // Backup
+  function renderBackup(){
+    return `<div><h2>Sao lưu & Phục hồi</h2><div class="card" style="margin-top:10px"><div style="display:flex;gap:8px"><button class="btn" id="exportBtn">Xuất JSON</button><button class="btn ghost" id="importBtn">Nhập JSON</button><button class="btn ghost" id="resetBtn">Reset mẫu</button></div><div id="importArea" style="margin-top:8px;display:none"><textarea id="importTxt" style="width:100%;height:160px"></textarea><div style="margin-top:8px"><button class="btn" id="doImportBtn">Thực hiện nhập (ghi đè)</button></div></div></div></div>`;
+  }
+
+  // After render hooks
+  function attachEvents(){
+    // users
+    const addUserBtn = byId('addUserBtn'); if(addUserBtn){ addUserBtn.onclick = ()=>{ const id=byId('uId').value.trim(), name=byId('uName').value.trim(), role=byId('uRole').value, pass=byId('uPass').value||'123'; if(!id||!name) return alert('Nhập id và tên'); const ex=db.users.find(u=>u.id===id); if(ex){ ex.name=name; ex.role=role; ex.pass=pass; alert('Cập nhật user'); } else{ db.users.push({id,name,role,pass}); alert('Thêm user'); } saveDB(db); refreshQuickUsers(); render(); } }
+    const resetPassBtn = byId('resetPassBtn'); if(resetPassBtn){ resetPassBtn.onclick = ()=>{ const id=byId('uId').value.trim(); const u=db.users.find(x=>x.id===id); if(!u) return alert('Không tìm thấy user'); u.pass='123'; saveDB(db); alert('Đặt lại mật khẩu 123'); render(); } }
+    Array.from(document.querySelectorAll('[data-edit]')).forEach(b=>b.onclick=function(){ const id=this.getAttribute('data-edit'); const u=db.users.find(x=>x.id===id)||db.students.find(s=>s.studentId===id)||db.rooms.find(r=>r.id===id); if(u){ if(u.name) { byId('uId') && (byId('uId').value = u.id || ''); byId('uName') && (byId('uName').value = u.name || ''); byId('uRole') && (byId('uRole').value = u.role || ''); byId('uPass') && (byId('uPass').value = u.pass || ''); } if(u.studentId){ byId('sId') && (byId('sId').value = u.studentId); byId('sName') && (byId('sName').value = u.name); byId('sPhone') && (byId('sPhone').value = u.phone||''); byId('sEmail') && (byId('sEmail').value = u.email||''); } if(u.id && u.block!==undefined){ byId('rId') && (byId('rId').value = u.id); byId('rBlock') && (byId('rBlock').value = u.block); byId('rType') && (byId('rType').value = u.type); byId('rCap') && (byId('rCap').value = u.capacity); byId('rPrice') && (byId('rPrice').value = u.price); byId('rStatus') && (byId('rStatus').value = u.status); } } });
+    Array.from(document.querySelectorAll('[data-del]')).forEach(b=>b.onclick=function(){ const id=this.getAttribute('data-del'); if(!confirm('Xóa?')) return; db.users=db.users.filter(x=>x.id!==id); db.students=db.students.filter(x=>x.studentId!==id); db.rooms=db.rooms.filter(x=>x.id!==id); db.invoices=db.invoices.filter(x=>x.id!==id); saveDB(db); render(); });
+
+    // students
+    const addStuBtn = byId('addStuBtn'); if(addStuBtn){ addStuBtn.onclick = ()=>{ const sid=byId('sId').value.trim(), name=byId('sName').value.trim(); if(!sid||!name) return alert('Nhập mã và tên'); const ex=db.students.find(s=>s.studentId===sid); const phone=byId('sPhone').value, email=byId('sEmail').value; if(ex){ Object.assign(ex,{name,phone,email}); alert('Cập nhật'); } else{ db.students.push({studentId:sid,name,phone,email}); alert('Thêm'); } saveDB(db); render(); } }
+    const delStuBtn = byId('delStuBtn'); if(delStuBtn){ delStuBtn.onclick = ()=>{ const sid=byId('sId').value.trim(); if(!sid) return alert('Nhập mã'); if(!confirm('Xóa sinh viên?')) return; db.students=db.students.filter(s=>s.studentId!==sid); saveDB(db); render(); } }
+
+    // rooms
+    const addRoomBtn = byId('addRoomBtn'); if(addRoomBtn){ addRoomBtn.onclick = ()=>{ const id=byId('rId').value.trim(); if(!id) return alert('Nhập mã phòng'); const block=byId('rBlock').value, type=byId('rType').value, cap=Number(byId('rCap').value||1), price=Number(byId('rPrice').value||0), status=byId('rStatus').value; const ex=db.rooms.find(r=>r.id===id); if(ex){ Object.assign(ex,{block,type,capacity:cap,price,status}); alert('Cập nhật'); } else{ db.rooms.push({id,block,type,capacity:cap,price,occupants:[],status}); alert('Thêm phòng'); } saveDB(db); render(); } }
+    const delRoomBtn = byId('delRoomBtn'); if(delRoomBtn){ delRoomBtn.onclick = ()=>{ const id=byId('rId').value.trim(); if(!id) return alert('Nhập mã'); if(!confirm('Xóa phòng?')) return; db.rooms=db.rooms.filter(r=>r.id!==id); saveDB(db); render(); } }
+
+    // contracts
+    const addContractBtn = byId('addContractBtn'); if(addContractBtn){ addContractBtn.onclick = ()=>{ const sid=byId('cStudent').value.trim(), rid=byId('cRoom').value.trim(); if(!sid||!rid) return alert('Nhập sinh viên và phòng'); const room=db.rooms.find(r=>r.id===rid); if(!room) return alert('Phòng ko tồn tại'); const start=byId('cStart').value||new Date().toISOString().slice(0,10), end=byId('cEnd').value||'', deposit=Number(byId('cDeposit').value||0); const id=uid('C'); db.contracts.push({id,studentId:sid,roomId:rid,start,end,deposit,status:'active'}); room.occupants.push(sid); room.status = room.occupants.length>=room.capacity? 'occupied':'partial'; saveDB(db); alert('Tạo hợp đồng'); render(); } }
+    Array.from(document.querySelectorAll('[data-end]')).forEach(b=>b.onclick=function(){ if(!confirm('Kết thúc hợp đồng?')) return; const id=this.getAttribute('data-end'); const c=db.contracts.find(x=>x.id===id); c.status='ended'; const room=db.rooms.find(r=>r.id===c.roomId); room.occupants = room.occupants.filter(o=>o!==c.studentId); room.status = room.occupants.length===0? 'available':'partial'; saveDB(db); render(); });
+
+    // invoices
+    const addInvBtn = byId('addInvBtn'); if(addInvBtn){ addInvBtn.onclick = ()=>{ const sid=byId('invStudent').value.trim(), period=byId('invPeriod').value.trim(), amount=Number(byId('invAmount').value||0), type=byId('invType').value, rid=byId('invRoom').value.trim(); if(!sid||!period||!amount) return alert('Nhập đầy đủ'); const id=uid('I'); db.invoices.push({id,studentId:sid,roomId:rid,period,amount,type,paid:false}); saveDB(db); render(); } }
+    Array.from(document.querySelectorAll('[data-pay]')).forEach(b=>b.onclick=function(){ const id=this.getAttribute('data-pay'); const inv=db.invoices.find(x=>x.id===id); inv.paid=true; saveDB(db); render(); });
+
+    // maintenance
+    const addMBtn = byId('addMBtn'); if(addMBtn){ addMBtn.onclick = ()=>{ const sid=byId('mStudent').value.trim(), title=byId('mTitle').value.trim(), desc=byId('mDesc').value.trim(), rid=byId('mRoom').value.trim(); if(!sid||!title) return alert('Nhập sinh viên và tiêu đề'); const id=uid('M'); db.maint.push({id,studentId:sid,roomId:rid,title,desc,status:'open',assignedTo:null,createdAt:new Date().toISOString().slice(0,10)}); saveDB(db); alert('Gửi yêu cầu'); render(); } }
+    Array.from(document.querySelectorAll('[data-assign]')).forEach(b=>b.onclick=function(){ const id=this.getAttribute('data-assign'); const who=prompt('Giao cho (username)'); if(!who) return; const m=db.maint.find(x=>x.id===id); m.assignedTo=who; m.status='in_progress'; saveDB(db); render(); });
+    Array.from(document.querySelectorAll('[data-done]')).forEach(b=>b.onclick=function(){ if(!confirm('Đánh dấu hoàn thành?')) return; const id=this.getAttribute('data-done'); const m=db.maint.find(x=>x.id===id); m.status='done'; saveDB(db); render(); });
+
+    // backup
+    const exportBtn = byId('exportBtn'); if(exportBtn){ exportBtn.onclick = ()=>{ const dataStr = JSON.stringify(db,null,2); const blob=new Blob([dataStr],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='ktx_backup.json'; a.click(); URL.revokeObjectURL(a.href); } }
+    const importBtn = byId('importBtn'); if(importBtn){ importBtn.onclick = ()=>{ const area = byId('importArea'); area.style.display = area.style.display==='none'?'block':'none'; } }
+    const doImportBtn = byId('doImportBtn'); if(doImportBtn){ doImportBtn.onclick = ()=>{ try{ const txt=byId('importTxt').value; const parsed=JSON.parse(txt); if(!confirm('Ghi đè dữ liệu hiện tại?')) return; db=parsed; saveDB(db); alert('Đã nhập dữ liệu'); render(); }catch(e){ alert('JSON không hợp lệ'); } } }
+    const resetBtn = byId('resetBtn'); if(resetBtn){ resetBtn.onclick = ()=>{ if(!confirm('Reset về dữ liệu mẫu?')) return; db = JSON.parse(JSON.stringify(sample)); saveDB(db); alert('Đã reset'); render(); } }
+
+    // allow table action buttons (for lists generated after render)
+    Array.from(document.querySelectorAll('button[data-edit]')).forEach(b=>b.onclick=function(){ const id=this.getAttribute('data-edit'); const u=db.users.find(x=>x.id===id); if(u){ byId('uId') && (byId('uId').value=u.id); byId('uName') && (byId('uName').value=u.name); byId('uRole') && (byId('uRole').value=u.role); byId('uPass') && (byId('uPass').value=u.pass); } });
+  }
+
+  // small wrapper to call render + attach events
+  function fullRender(){ render(); setTimeout(attachEvents,80); }
+
+  // initial render
+  fullRender();
+
+  // observe changes to view area (for dynamic buttons)
+  const observer = new MutationObserver(()=>{ setTimeout(attachEvents,50); });
+  observer.observe(document.getElementById('viewArea'),{childList:true,subtree:true});
+
+  </script>
+</body>
+</html>
